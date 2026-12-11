@@ -12,6 +12,7 @@ round-robin du trafic, sans exposer les backends sur l'hôte.
 - [Structure du repo](#structure-du-repo)
 - [Démarrage rapide](#démarrage-rapide)
 - [Preuve de fonctionnement (PoC)](#preuve-de-fonctionnement-poc)
+- [Captures du PoC](#captures-du-poc)
 - [Commandes utiles](#commandes-utiles)
 - [Scalabilité](#scalabilité)
 - [Observabilité](#observabilité)
@@ -61,6 +62,7 @@ docker compose version
 │  ├─ server1/index.html     # "Hello from Server 1"
 │  └─ server2/index.html     # "Hello from Server 2"
 ├─ test.sh                   # Script de vérification du PoC
+├─ docs/screenshots/         # Captures d'écran du PoC (README)
 ├─ LICENSE                   # Licence MIT
 ├─ .github/workflows/ci.yml  # Pipeline CI (validation + PoC)
 ├─ .gitignore
@@ -149,8 +151,24 @@ curl -s http://localhost:80 | grep "Hello from Server"
 Aucune sortie attendue (et/ou connexion refusée) : les pages des backends ne
 sont pas servies directement sur le port 80 de l'hôte.
 
-> 📸 **Captures à ajouter** : coller ici les captures terminal des étapes 1 à 3
-> (alternance `curl`, `docker ps`, logs du proxy).
+> 📸 **Captures d'écran** : voir la section [Captures du PoC](#captures-du-poc)
+> ci-dessous.
+
+## Captures du PoC
+
+Pages réellement servies via le proxy `http://localhost:8080` (round-robin) :
+
+| web1 — Server 1 | web2 — Server 2 |
+| :---: | :---: |
+| ![Hello from Server 1](docs/screenshots/server1.png) | ![Hello from Server 2](docs/screenshots/server2.png) |
+
+Sortie du script `test.sh` (alternance + backends non exposés) :
+
+![Sortie de test.sh](docs/screenshots/test-sh.png)
+
+État des conteneurs (`docker ps` filtré) :
+
+![docker ps](docs/screenshots/docker-ps.png)
 
 ## Commandes utiles
 
