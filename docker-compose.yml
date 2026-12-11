@@ -1,0 +1,92 @@
+# =============================================================================
+# Dockerized Load Balancer Infrastructure
+# -----------------------------------------------------------------------------
+# Trois services :
+#   - web1 / web2 : backends Nginx servant une page statique (NON exposes sur l'hote)
+#   - proxy       : Nginx reverse proxy + load balancer (seul service expose, 8080)
+# Tous les services partagent le reseau Docker dedie "app-network".
+#
+# Demarrage   : docker compose up -d
+# Arret       : docker compose down
+# Logs        : docker compose logs -f proxy
+# =============================================================================
+
+# Format 3.8 (compatibilite Docker Compose v2+). La cle "version" est ignoree
+# par les versions recentes de Compose : l'avertissement eventuel est benin.
+version: "3.8"
+
+# -----------------------------------------------------------------------------
+# Bloc commun (ancre YAML) reutilise par les backends.
+# Pour ajouter web3 : copier le service web2, changer le volume et le nom,
+# puis ajouter "server web3:80;" dans configs/nginx.conf (upstream backend).
+# -----------------------------------------------------------------------------
+x-web-backend: &web-backend
+  image: nginx:alpine          # image officielle legere (~23 Mo)
+  restart: unless-stopped
+  networks:
+    - app-network
+  # Healthcheck : wget est present dans nginx:alpine (busybox), curl non.
+  # On cible 127.0.0.1 (IPv4) : "localhost" peut resoudre en ::1 et echouer.
+  healthcheck:
+    test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1/"]
+    interval: 10s
+    timeout: 3s
+    retries: 3
+    start_period: 5s
+
+services:
+  # ---------------------------------------------------------------------------
+  # Backend 1 : sert web/server1/index.html
+  # Aucune section "ports" => inaccessible depuis l'hote, uniquement via le reseau.
+  # ---------------------------------------------------------------------------
+  web1:
+    <<: *web-backend
+    container_name: web1
+    volumes:
+      - ./web/server1:/usr/share/nginx/html:ro   # :ro = lecture seule (hardening)
+
+  # ---------------------------------------------------------------------------
+  # Backend 2 : sert web/server2/index.html
+  # ---------------------------------------------------------------------------
+  web2:
+    <<: *web-backend
+    container_name: web2
+    volumes:
+      - ./web/server2:/usr/share/nginx/html:ro
+
+  # ---------------------------------------------------------------------------
+  # Reverse proxy / load balancer : SEUL service expose sur l'hote.
+  # Port hote 8080 -> port conteneur 80.
+  # depends_on + condition: service_healthy => Nginx ne demarre qu'une fois
+  # les backends prets (evite les 502 au demarrage).
+  # ---------------------------------------------------------------------------
+  proxy:
+    image: nginx:alpine
+    container_name: proxy
+    restart: unless-stopped
+    volumes:
+      - ./configs/nginx.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      - "8080:80"
+    networks:
+      - app-network
+    depends_on:
+      web1:
+        condition: service_healthy
+      web2:
+        condition: service_healthy
+    # Verifie que Nginx repond (config chargee + upstream joignable).
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+
+# -----------------------------------------------------------------------------
+# Reseau Docker personnalise : resolution DNS interne par nom de service
+# (proxy -> http://web1:80, http://web2:80).
+# -----------------------------------------------------------------------------
+networks:
+  app-network:
+    driver: bridge

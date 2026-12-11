@@ -1,0 +1,44 @@
+name: CI
+
+# Pipeline minimal : validation de la config, démarrage de la stack et PoC.
+# Aucun déploiement en production (projet portfolio).
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  poc:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Valider docker-compose.yml
+        run: docker compose config -q
+
+      - name: Vérifier la syntaxe de nginx.conf
+        run: |
+          docker run --rm \
+            -v "$PWD/configs/nginx.conf:/etc/nginx/nginx.conf:ro" \
+            --add-host web1:127.0.0.1 \
+            --add-host web2:127.0.0.1 \
+            nginx:alpine nginx -t
+
+      - name: Démarrer la stack (attendre les healthchecks)
+        run: docker compose up -d --wait
+
+      - name: Vérifier la config Nginx dans le conteneur proxy
+        run: docker compose exec -T proxy nginx -t
+
+      - name: Exécuter le PoC (round-robin)
+        run: bash test.sh
+
+      - name: Afficher les logs en cas d'échec
+        if: failure()
+        run: docker compose logs
+
+      - name: Teardown
+        if: always()
+        run: docker compose down -v

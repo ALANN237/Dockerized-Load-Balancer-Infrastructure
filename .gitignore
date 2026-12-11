@@ -1,0 +1,30 @@
+# --- Systèmes d'exploitation / éditeurs ---
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*~
+
+# --- IDE ---
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+
+# --- Secrets / variables d'environnement ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# --- Logs et artefacts locaux ---
+*.log
+logs/
+tmp/
+dist/
+build/
+coverage/
+
+# --- Divers ---
+node_modules/
